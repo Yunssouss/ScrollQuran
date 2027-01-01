@@ -1,0 +1,16 @@
+{
+  "name": "scrollquran",
+  "version": "1.0.0",
+  "description": "تطبيق ويب تفاعلي للسحب العمودي (`scroll-snap`) لقراءة وتدبر 100 آية قرآنية فريدة محلياً عبر **FastAPI** و**Bootstrap 5** مع دعم العمل دون إنترنت (`verses_seed.json`) وواجهة متجاوبة للهاتف (`100dvh`).",
+  "main": "sw.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  }
+}
