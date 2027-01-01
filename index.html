@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0e1412" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>ScrollQuran</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0e1412;
+      --accent-gold: #d4af37;
+      --accent-emerald: #1f5c4a;
+      --text-main: #f6f3ea;
+    }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      overflow: hidden;
+    }
+    .top-bar {
+      position: fixed;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .top-bar > * { pointer-events: auto; }
+    .filter-select {
+      background: rgba(14,20,18,0.92);
+      color: var(--text-main);
+      border: 1px solid rgba(212,175,55,0.4);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      max-width: 190px;
+    }
+    .feed {
+      height: 100dvh;
+      overflow-y: scroll;
+      scroll-snap-type: y mandatory;
+      scrollbar-width: none;
+    }
+    .feed::-webkit-scrollbar { display: none; }
+    .slide {
+      height: 100dvh;
+      scroll-snap-align: start;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 58px 18px 86px;
+      background: radial-gradient(circle at top, rgba(31,92,74,0.38), var(--bg-dark) 72%);
+    }
+    .slide[data-preset="deep_forest"] {
+      background: radial-gradient(circle at top, rgba(22,68,54,0.48), var(--bg-dark) 74%);
+    }
+    .slide[data-preset="obsidian_gold"] {
+      background: radial-gradient(circle at top, rgba(212,175,55,0.18), var(--bg-dark) 72%);
+    }
+    .ayah-box {
+      margin: auto 0;
+      text-align: center;
+      max-width: 780px;
+      width: 100%;
+      align-self: center;
+    }
+    .ayah-ar {
+      font-size: clamp(1.65rem, 5.2vw, 2.7rem);
+      line-height: 1.95;
+      font-weight: 700;
+      color: #fffdf7;
+    }
+    .meta {
+      color: var(--accent-gold);
+      font-size: 0.95rem;
+      margin-bottom: 10px;
+    }
+    .takeaway {
+      margin-top: 16px;
+      font-size: 0.98rem;
+      color: #e2dfd5;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(212,175,55,0.28);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .actions {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 12px;
+      z-index: 25;
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      justify-content: center;
+      gap: 6px;
+      width: calc(100% - 16px);
+      max-width: 640px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .actions::-webkit-scrollbar { display: none; }
+    .btn-pill {
+      border: 1px solid rgba(212,175,55,0.45);
+      background: rgba(14,20,18,0.94);
+      color: var(--text-main);
+      border-radius: 999px;
+      padding: 7px 10px;
+      font-size: 0.78rem;
+      white-space: nowrap;
+      flex-shrink: 0;
+      backdrop-filter: blur(8px);
+      cursor: pointer;
+    }
+    .btn-pill.is-saved,
+    .btn-pill.is-active {
+      border-color: var(--accent-gold);
+      background: rgba(212,175,55,0.22);
+      color: #ffe89c;
+    }
+    .modal-header .btn-close {
+      margin: 0;
+      margin-inline-start: auto;
+    }
+    .toast-msg {
+      position: fixed;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      background: rgba(14,20,18,0.95);
+      border: 1px solid rgba(212,175,55,0.55);
+      color: #fffdf7;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast-msg.show { opacity: 1; }
+    @media (min-width: 900px) {
+      .slide { padding: 64px 96px 42px; }
+      .actions {
+        left: 18px;
+        bottom: 96px;
+        transform: none;
+        flex-direction: column;
+        width: auto;
+        overflow: visible;
+      }
+      .btn-pill { font-size: 0.85rem; padding: 8px 13px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <select id="themeFilter" class="filter-select" aria-label="فلترة حسب المحور">
+      <option value="">كل المحاور</option>
+    </select>
+    <button class="btn-pill ms-auto" id="btnSavedOnly">📌 المحفوظات (0)</button>
+  </header>
+
+  <main id="feed" class="feed"></main>
+  <div id="toastMsg" class="toast-msg"></div>
+
+  <div class="actions">
+    <button class="btn-pill" id="btnTafsir">📖 التفسير</button>
+    <button class="btn-pill" id="btnExplain">✨ شرح مبسط</button>
+    <button class="btn-pill" id="btnSave">🔖 حفظ</button>
+    <button class="btn-pill" id="btnShare">📤 مشاركة</button>
+  </div>
+
+  <div class="modal fade" id="infoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content bg-dark text-light border-secondary">
+        <div class="modal-header border-secondary">
+          <h5 class="modal-title" id="modalTitle">التفاصيل</h5>
+          <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+        <div class="modal-footer border-secondary small text-warning" id="modalSource"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const feed = document.getElementById("feed");
+    const themeFilter = document.getElementById("themeFilter");
+    const btnSavedOnly = document.getElementById("btnSavedOnly");
+    const toastEl = document.getElementById("toastMsg");
+    const modalEl = document.getElementById("infoModal");
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+
+    let allVerses = [];
+    let visibleVerses = [];
+    let currentIndex = 0;
+    let savedOnly = false;
+    let toastTimer = null;
+    const saved = new Set(JSON.parse(localStorage.getItem("sq_saved") || "[]").map(String));
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1800);
+    }
+
+    function currentVerse() {
+      return visibleVerses[currentIndex];
+    }
+
+    function syncSavedCounters() {
+      btnSavedOnly.textContent = `📌 المحفوظات (${saved.size})`;
+      btnSavedOnly.classList.toggle("is-active", savedOnly);
+      const v = currentVerse();
+      const btn = document.getElementById("btnSave");
+      if (!v) return;
+      const isSaved = saved.has(String(v.id));
+      btn.classList.toggle("is-saved", isSaved);
+      btn.textContent = isSaved ? "🔖 محفوظ" : "🔖 حفظ";
+    }
+
+    function populateThemes() {
+      const themes = [...new Set(allVerses.map(v => v.theme).filter(Boolean))];
+      themes.forEach(t => {
+        const opt = document.createElement("option");
+        opt.value = t;
+        opt.textContent = t;
+        themeFilter.appendChild(opt);
+      });
+    }
+
+    function renderFeed() {
+      const selectedTheme = themeFilter.value;
+      visibleVerses = allVerses.filter(v => {
+        const matchTheme = !selectedTheme || v.theme === selectedTheme;
+        const matchSaved = !savedOnly || saved.has(String(v.id));
+        return matchTheme && matchSaved;
+      });
+
+      currentIndex = 0;
+      feed.innerHTML = "";
+
+      if (!visibleVerses.length) {
+        feed.innerHTML = `
+          <section class="slide">
+            <div class="ayah-box">
+              <div class="meta">لا توجد آيات مطابقة</div>
+              <div class="takeaway">جرّب تغيير المحور أو إيقاف فلتر المحفوظات.</div>
+            </div>
+          </section>
+        `;
+        syncSavedCounters();
+        return;
+      }
+
+      visibleVerses.forEach((v, i) => {
+        const sec = document.createElement("section");
+        sec.className = "slide";
+        sec.dataset.index = i;
+        sec.dataset.preset = v.visual_preset || "emerald_night";
+        sec.innerHTML = `
+          <div class="d-flex justify-content-between align-items-center small text-secondary">
+            <span>ScrollQuran · ${i + 1}/${visibleVerses.length}</span>
+            <span>${v.theme || ""}</span>
+          </div>
+          <div class="ayah-box">
+            <div class="meta">سورة ${v.surah} · ${v.ayah_number}</div>
+            <div class="ayah-ar">${v.arabic_text}</div>
+            <div class="takeaway">${v.daily_takeaway_ar || ""}</div>
+          </div>
+          <div class="text-center small text-secondary">اسحب للأعلى للآية التالية ↑</div>
+        `;
+        feed.appendChild(sec);
+      });
+
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            currentIndex = Number(e.target.dataset.index);
+            syncSavedCounters();
+          }
+        });
+      }, { threshold: 0.7 });
+      document.querySelectorAll(".slide").forEach((s) => obs.observe(s));
+      syncSavedCounters();
+    }
+
+    async function loadFeed() {
+      const res = await fetch("./verses_seed.json", { cache: "no-store" });
+      if (!res.ok) throw new Error("تعذر تحميل verses_seed.json");
+      const data = await res.json();
+      allVerses = Array.isArray(data) ? data : (data.verses || []);
+      populateThemes();
+      renderFeed();
+    }
+
+    themeFilter.onchange = renderFeed;
+    btnSavedOnly.onclick = () => {
+      savedOnly = !savedOnly;
+      renderFeed();
+    };
+
+    document.getElementById("btnTafsir").onclick = () => {
+      const v = currentVerse();
+      if (!v) return;
+      document.getElementById("modalTitle").textContent = `سورة ${v.surah} · ${v.ayah_number}`;
+      document.getElementById("modalBody").textContent = v.tafsir_excerpt || "لا يوجد مقتطف تفسير متاح.";
+      document.getElementById("modalSource").textContent = `المصدر: ${v.tafsir_source || "غير محدد"}`;
+      modal.show();
+    };
+
+    document.getElementById("btnExplain").onclick = async () => {
+      const v = currentVerse();
+      if (!v) return;
+      document.getElementById("modalTitle").textContent = "شرح مبسط";
+      document.getElementById("modalBody").textContent = "جاري تحضير الشرح...";
+      document.getElementById("modalSource").textContent = "";
+      modal.show();
+
+      try {
+        const res = await fetch("/api/explain", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ verse_id: v.id })
+        });
+        if (!res.ok) throw new Error("no api");
+        const data = await res.json();
+        document.getElementById("modalBody").textContent = data.explanation || v.daily_takeaway_ar || "";
+        document.getElementById("modalSource").textContent = `المصدر المعتمد: ${data.source || v.tafsir_source || "محلي"}`;
+      } catch {
+        document.getElementById("modalBody").textContent = v.daily_takeaway_ar || v.tafsir_excerpt || "";
+        document.getElementById("modalSource").textContent = `وضع محلي — المصدر: ${v.tafsir_source || "مرجع معتمد"}`;
+      }
+    };
+
+    document.getElementById("btnSave").onclick = () => {
+      const v = currentVerse();
+      if (!v) return;
+      const key = String(v.id);
+      if (saved.has(key)) {
+        saved.delete(key);
+        showToast("تمت الإزالة من المحفوظات");
+      } else {
+        saved.add(key);
+        showToast("تم الحفظ ✅");
+      }
+      localStorage.setItem("sq_saved", JSON.stringify([...saved]));
+      syncSavedCounters();
+      if (savedOnly) renderFeed();
+    };
+
+    document.getElementById("btnShare").onclick = async () => {
+      const v = currentVerse();
+      if (!v) return;
+      const text = `${v.arabic_text}\n— سورة ${v.surah} · ${v.ayah_number}\n${v.daily_takeaway_ar || ""}`;
+      if (navigator.share) {
+        try {
+          await navigator.share({ text });
+          return;
+        } catch {}
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      }
+      showToast("تم نسخ النص للمشاركة 📋");
+    };
+
+    loadFeed().catch((err) => {
+      feed.innerHTML = `<div class="slide"><div class="ayah-box text-danger">${err.message}</div></div>`;
+    });
+
+    if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
+  </script>
+</body>
+</html>
